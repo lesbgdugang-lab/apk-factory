@@ -15,6 +15,7 @@
             --danger: #ef4444;
             --danger-hover: #dc2626;
             --border: #334155;
+            --success: #10b981;
         }
 
         * {
@@ -49,25 +50,34 @@
             font-weight: 600;
         }
 
+        .header-actions {
+            display: flex;
+            gap: 8px;
+        }
+
         .btn {
             background-color: var(--primary);
             color: white;
             border: none;
-            padding: 10px 16px;
+            padding: 10px 14px;
             border-radius: 8px;
-            font-size: 0.95rem;
+            font-size: 0.9rem;
             font-weight: 500;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 8px;
+            gap: 6px;
             transition: background-color 0.2s;
             user-select: none;
         }
 
         .btn:active {
             transform: scale(0.97);
+        }
+
+        .btn-secondary {
+            background-color: var(--border);
         }
 
         .btn-danger {
@@ -177,7 +187,7 @@
             white-space: nowrap;
             overflow: hidden;
             text-overflow: ellipsis;
-            max-width: 60vw;
+            max-width: 50vw;
         }
 
         .icon-btn {
@@ -208,17 +218,47 @@
         #file-input {
             display: none;
         }
+
+        /* Toast notifications */
+        #toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background-color: var(--card-bg);
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 12px 20px;
+            border-radius: 30px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
+            z-index: 200;
+            transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        #toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
     </style>
 </head>
 <body>
 
     <header>
         <h1>HTML Launcher</h1>
-        <label for="file-input" class="btn" style="cursor: pointer;">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
-            Add HTML
-        </label>
-        <input type="file" id="file-input" accept=".html,.htm" onchange="handleFileSelect(event)">
+        <div class="header-actions">
+            <button class="btn btn-secondary" onclick="openCodeModal()" title="Paste Raw HTML">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+                Paste Code
+            </button>
+            <label for="file-input" class="btn" style="cursor: pointer;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+                Add HTML
+            </label>
+            <input type="file" id="file-input" accept=".html,.htm" onchange="handleFileSelect(event)">
+        </div>
     </header>
 
     <main id="app-list">
@@ -232,18 +272,141 @@
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
             </button>
             <span class="viewer-title" id="viewer-title-text">App</span>
-            <button class="icon-btn" onclick="reloadViewer()" title="Reload">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.66-5.65"/></svg>
-            </button>
+            <div style="display: flex; gap: 4px;">
+                <button class="icon-btn" onclick="exportCurrentApp()" title="Export/Download HTML">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                </button>
+                <button class="icon-btn" onclick="reloadViewer()" title="Reload">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.66-5.65"/></svg>
+                </button>
+            </div>
         </div>
-        <iframe id="viewer-frame" sandbox="allow-scripts allow-modals allow-forms allow-same-origin"></iframe>
+        <iframe id="viewer-frame" sandbox="allow-scripts allow-modals allow-forms allow-same-origin allow-downloads"></iframe>
     </div>
 
-    <script>
-        let apps = [];
+    <!-- Paste Code Modal / Prompt overlay -->
+    <div id="code-modal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.7); z-index:150; align-items:center; justify-content:center; padding:16px;">
+        <div style="background:var(--card-bg); width:100%; max-width:500px; border-radius:12px; border:1px solid var(--border); display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 25px -5px rgba(0,0,0,0.5);">
+            <div style="padding:16px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;">
+                <h3 style="font-size:1.1rem;">Paste Raw HTML App</h3>
+                <button class="icon-btn" onclick="closeCodeModal()">✕</button>
+            </div>
+            <div style="padding:16px; display:flex; flex-direction:column; gap:12px;">
+                <input type="text" id="paste-app-name" placeholder="App Name (e.g. My Calculator)" style="background:var(--bg); border:1px solid var(--border); color:var(--text); padding:10px; border-radius:8px; font-size:0.95rem; outline:none;">
+                <textarea id="paste-app-content" placeholder="Paste full HTML/JS/CSS code here..." style="background:var(--bg); border:1px solid var(--border); color:var(--text); padding:10px; border-radius:8px; font-size:0.9rem; height:200px; resize:vertical; outline:none;"></textarea>
+            </div>
+            <div style="padding:16px; background:rgba(0,0,0,0.2); display:flex; justify-content:flex-end; gap:8px; border-top:1px solid var(--border);">
+                <button class="btn btn-secondary" onclick="closeCodeModal()">Cancel</button>
+                <button class="btn" onclick="savePastedApp()">Save & Launch</button>
+            </div>
+        </div>
+    </div>
 
-        // Load apps from localStorage on start
-        window.addEventListener('DOMContentLoaded', () => {
+    <div id="toast">Notification message</div>
+
+    <script>
+        /*
+         * Android WebView / Native Java implementation bridge notes for APK wrapper:
+         * 
+         * In MainActivity.java:
+         * 
+         * webView.setWebChromeClient(new WebChromeClient() {
+         *     @Override
+         *     boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
+         *         // Keep reference to filePathCallback
+         *         mFileUploadCallback = filePathCallback;
+         *         // Launch system file intent targeting HTML types (.html, .htm)
+         *         Intent intent = fileChooserParams.createIntent();
+         *         try {
+         *             startActivityForResult(intent, REQUEST_SELECT_FILE);
+         *         } catch (ActivityNotFoundException e) {
+         *             mFileUploadCallback = null;
+         *             return false;
+         *         }
+         *         return true;
+         *     }
+         * });
+         * 
+         * // And in onActivityResult:
+         * @Override
+         * void onActivityResult(int requestCode, int resultCode, Intent intent) {
+         *     if (requestCode == REQUEST_SELECT_FILE) {
+         *         if (mFileUploadCallback == null) return;
+         *         mFileUploadCallback.onReceiveResult(WebChromeClient.FileChooserParams.parseResult(resultCode, intent));
+         *         mFileUploadCallback = null;
+         *     }
+         * }
+         */
+
+        let apps = [];
+        let db = null;
+
+        // Initialize IndexedDB for robust robust storage of heavy HTML apps
+        function initDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open('HTMLAppLauncherDB', 1);
+                
+                request.onerror = (event) => {
+                    console.error("IndexedDB error:", event.target.error);
+                    // Fallback to localStorage if IndexedDB fails
+                    loadFromLocalStorage();
+                    resolve();
+                };
+
+                request.onupgradeneeded = (event) => {
+                    db = event.target.result;
+                    if (!db.objectStoreNames.contains('apps')) {
+                        db.createObjectStore('apps', { keyPath: 'id' });
+                    }
+                };
+
+                request.onsuccess = (event) => {
+                    db = event.target.result;
+                    loadFromIndexedDB().then(resolve);
+                };
+            });
+        }
+
+        function loadFromIndexedDB() {
+            return new Promise((resolve) => {
+                if (!db) {
+                    loadFromLocalStorage();
+                    resolve();
+                    return;
+                }
+                const transaction = db.transaction(['apps'], 'readonly');
+                const store = transaction.objectStore('apps');
+                const request = store.getAll();
+
+                request.onsuccess = (event) => {
+                    apps = event.target.result || [];
+                    // Sort by newest first if timestamp available
+                    apps.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+                    
+                    // If IndexedDB is empty, check localStorage for backward migration
+                    if (apps.length === 0) {
+                        const localLegacy = localStorage.getItem('html_apps');
+                        if (localLegacy) {
+                            try {
+                                apps = JSON.parse(localLegacy);
+                                // Migrate legacy apps to IndexedDB
+                                apps.forEach(app => saveAppToDB(app));
+                                localStorage.removeItem('html_apps');
+                            } catch(e) {}
+                        }
+                    }
+                    renderApps();
+                    resolve();
+                };
+
+                request.onerror = () => {
+                    loadFromLocalStorage();
+                    resolve();
+                };
+            });
+        }
+
+        function loadFromLocalStorage() {
             const savedApps = localStorage.getItem('html_apps');
             if (savedApps) {
                 try {
@@ -253,10 +416,50 @@
                 }
             }
             renderApps();
+        }
+
+        function persistApp(app) {
+            // Save to IndexedDB primarily
+            saveAppToDB(app);
+            // Also backup minimal metadata in localStorage just in case
+            try {
+                const lightweight = apps.map(({id, name, date, timestamp}) => ({id, name, date, timestamp}));
+                localStorage.setItem('html_apps_meta', JSON.stringify(lightweight));
+            } catch(e) {}
+        }
+
+        function saveAppToDB(app) {
+            if (!db) return;
+            try {
+                const transaction = db.transaction(['apps'], 'readwrite');
+                const store = transaction.objectStore('apps');
+                store.put(app);
+            } catch(e) {
+                console.error("Error saving to IndexedDB", e);
+            }
+        }
+
+        function deleteAppFromDB(id) {
+            if (!db) return;
+            try {
+                const transaction = db.transaction(['apps'], 'readwrite');
+                const store = transaction.objectStore('apps');
+                store.delete(id);
+            } catch(e) {}
+        }
+
+        // Start App on load
+        window.addEventListener('DOMContentLoaded', () => {
+            initDB();
         });
 
-        function saveApps() {
-            localStorage.setItem('html_apps', JSON.stringify(apps));
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--success)" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg> ${message}`;
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
         }
 
         function handleFileSelect(event) {
@@ -266,21 +469,62 @@
             const reader = new FileReader();
             reader.onload = function(e) {
                 const htmlContent = e.target.result;
+                const now = Date.now();
                 const newApp = {
-                    id: 'app_' + Date.now(),
+                    id: 'app_' + now,
                     name: file.name.replace(/\.[^/.]+$/, ""),
                     content: htmlContent,
-                    date: new Date().toLocaleDateString()
+                    date: new Date().toLocaleDateString(),
+                    timestamp: now
                 };
 
                 apps.unshift(newApp);
-                saveApps();
+                persistApp(newApp);
                 renderApps();
+                showToast(`Successfully added "${newApp.name}"`);
                 
                 // Reset input so the same file can be uploaded again if needed
                 event.target.value = '';
             };
             reader.readAsText(file);
+        }
+
+        function openCodeModal() {
+            document.getElementById('paste-app-name').value = '';
+            document.getElementById('paste-app-content').value = '';
+            document.getElementById('code-modal').style.display = 'flex';
+        }
+
+        function closeCodeModal() {
+            document.getElementById('code-modal').style.display = 'none';
+        }
+
+        function savePastedApp() {
+            const nameInput = document.getElementById('paste-app-name');
+            const contentInput = document.getElementById('paste-app-content');
+            
+            const name = nameInput.value.trim() || 'Untitled App';
+            const content = contentInput.value.trim();
+
+            if (!content) {
+                alert('Please paste some HTML content first.');
+                return;
+            }
+
+            const now = Date.now();
+            const newApp = {
+                id: 'app_' + now,
+                name: name,
+                content: content,
+                date: new Date().toLocaleDateString(),
+                timestamp: now
+            };
+
+            apps.unshift(newApp);
+            persistApp(newApp);
+            renderApps();
+            closeCodeModal();
+            showToast(`Successfully created "${newApp.name}"`);
         }
 
         function renderApps() {
@@ -291,8 +535,8 @@
                     <div class="empty-state">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><line x1="9" y1="15" x2="15" y2="15"></line></svg>
                         <div>
-                            <h3 style="margin-bottom: 4px; color: var(--text);">No HTML files added yet</h3>
-                            <p>Tap "Add HTML" above to upload your local web apps.</p>
+                            <h3 style="margin-bottom: 4px; color: var(--text);">No HTML apps added yet</h3>
+                            <p>Tap "Add HTML" or "Paste Code" above to load your local web apps.</p>
                         </div>
                     </div>
                 `;
@@ -348,11 +592,26 @@
             }
         }
 
+        function exportCurrentApp() {
+            if (!currentActiveApp) return;
+            const blob = new Blob([currentActiveApp.content], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${currentActiveApp.name.replace(/[^a-z0-9]/gi, '_').toLowerCase()}.html`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`Downloaded ${currentActiveApp.name}.html`);
+        }
+
         function deleteApp(id) {
             if (confirm("Are you sure you want to delete this app?")) {
                 apps = apps.filter(a => a.id !== id);
-                saveApps();
+                deleteAppFromDB(id);
                 renderApps();
+                showToast("App deleted");
             }
         }
 
