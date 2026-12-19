@@ -3,10 +3,22 @@ android {
   namespace 'com.factory.app'
   compileSdk 34
   defaultConfig {
-    applicationId 'com.factory.app'
+    applicationId 'com.factory.__PKG__'
     minSdk 24
     targetSdk 34
     versionCode 1
     versionName '1.0'
+  }
+  signingConfigs {
+    debug {
+      storeFile file('../signing/app.keystore')
+      storePassword 'android'
+      keyAlias 'androiddebugkey'
+      keyPassword 'android'
+    }
+  }
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_1_8
+    targetCompatibility JavaVersion.VERSION_1_8
   }
 }
