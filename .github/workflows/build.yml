@@ -13,6 +13,18 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Signing key
+        run: |
+          if [ ! -f signing/app.keystore ]; then
+            mkdir -p signing
+            keytool -genkeypair -keystore signing/app.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 36500 -dname "CN=Android Debug,O=Android,C=US"
+            git config user.name factory
+            git config user.email factory@users.noreply.github.com
+            git add signing/app.keystore
+            git commit -m "signing key"
+            git pull --rebase
+            git push
+          fi
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -22,6 +34,7 @@ jobs:
           cp build/index.html app/src/main/assets/index.html
           NAME=$(cat build/name.txt)
           sed -i "s/__NAME__/$NAME/" app/src/main/res/values/strings.xml
+          sed -i "s/__PKG__/$(cat build/pkg.txt)/" app/build.gradle
           echo "ID=$(cat build/id.txt)" >> $GITHUB_ENV
       - run: gradle assembleDebug --no-daemon
       - name: Release
