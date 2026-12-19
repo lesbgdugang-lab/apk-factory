@@ -214,10 +214,10 @@
 
     <header>
         <h1>HTML Launcher</h1>
-        <button class="btn" onclick="document.getElementById('file-input').click()">
+        <label for="file-input" class="btn" style="cursor: pointer;">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
             Add HTML
-        </button>
+        </label>
         <input type="file" id="file-input" accept=".html,.htm" onchange="handleFileSelect(event)">
     </header>
 
